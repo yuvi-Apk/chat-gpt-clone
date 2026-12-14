@@ -22,6 +22,13 @@
       "when": 1797265632470,
       "tag": "0002_normal_harry_osborn",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797270225499,
+      "tag": "0003_add_google_auth_and_sessions",
+      "breakpoints": true
     }
   ]
 }

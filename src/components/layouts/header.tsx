@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { UserMenu } from "@/components/auth/user-menu";
 import { ModeToggle } from "@/components/ui/mode-toggle";
 
 export function Header() {
@@ -9,7 +10,10 @@ export function Header() {
         <Link href="/" className="text-sm font-semibold tracking-tight">
           ChatGPT Clone
         </Link>
-        <ModeToggle />
+        <div className="flex items-center gap-2">
+          <UserMenu />
+          <ModeToggle />
+        </div>
       </div>
     </header>
   );

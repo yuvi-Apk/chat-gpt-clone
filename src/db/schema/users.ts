@@ -2,10 +2,12 @@ import { text } from "drizzle-orm/pg-core";
 
 import { createTable } from "../helpers/create-table";
 
-// Starter table; the chat schema comes in chapter 4.
+// Created on first Google sign-in.
 export const users = createTable("users", {
-  email: text().notNull().unique(),
-  name: text(),
+  googleAccountId: text().notNull().unique(), // Google "sub"; stays the same if the Google email changes
+  email: text().notNull().unique(), // lowercase
+  name: text().notNull(),
+  avatarUrl: text(),
 });
 
 export type User = typeof users.$inferSelect;

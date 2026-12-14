@@ -27,3 +27,21 @@ Rules live in `.claude/rules/`. `naming.md` (names and comments) loads when you 
 
 Migrations are generated into `src/db/migrations/`; name them with `bun run db:generate --name <what_changed>`.
 Never edit a migration that has already run.
+
+## Server code
+
+- `src/config/env.ts` validates app settings; read config from `env`, not `process.env`
+  (exception: `DATABASE_URL` in `src/db/index.ts`, so scripts run without auth variables).
+- API routes wrap their handler in `apiHandler` (`src/lib/api/api-handler.ts`) and throw `ApiError`
+  for expected failures (`ApiError.notFound(...)`). Success: `NextResponse.json(successBody(data))`.
+- Client Components call our API through `apiFetch` (`src/lib/api-client.ts`), which refreshes the
+  session and retries on `TOKEN_EXPIRED`.
+
+## Auth (Google, access + refresh tokens)
+
+- Pages: `getCurrentUser()` (redirects to /login) or `findCurrentUser()` (null) from `src/lib/auth/current-user.ts`.
+  API routes: `requireUser(request)`. Never trust a user id from the body or the URL.
+- `src/proxy.ts` only checks the access token's signature; an expired one goes through
+  `GET /api/auth/refresh?next=...`. Public pages are listed in `PUBLIC_PATHS` there.
+- Access token: 15 min JWT in the `access_token` cookie. Refresh token: 30 days, `refresh_token`
+  cookie sent only to `/api/auth`, rotated on every use, stored as a SHA-256 hash in `sessions`.
