@@ -13,6 +13,7 @@ import { rotateSession } from "@/lib/auth/session-service";
 //
 // A failed refresh never clears cookies: when two tabs refresh at once, the loser would
 // wipe the fresh cookies the winner just set. Stale cookies fail on their own anyway.
+// POST lets the loser's 409 through: apiFetch retries with the winner's cookies regardless.
 
 export async function GET(request: NextRequest) {
   const nextPath = toSafeNextPath(request.nextUrl.searchParams.get("next"));
@@ -27,6 +28,11 @@ export async function GET(request: NextRequest) {
     return response;
   } catch (error) {
     if (!(error instanceof ApiError)) console.error("Refresh failed", error);
+
+    // another tab refreshed first and its cookies are on their way: just go back to the page
+    if (error instanceof ApiError && error.code === "CONFLICT") {
+      return NextResponse.redirect(new URL(nextPath, request.url));
+    }
 
     // only say "expired" to someone who had a session
     const loginPath = buildLoginPath(nextPath, refreshToken ? "session_expired" : undefined);

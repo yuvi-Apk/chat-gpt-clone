@@ -8,6 +8,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentUser } from "@/hooks/use-current-user";
 
+// Sign out is a plain form post: it works before JavaScript loads, and the route redirects to /login.
 export function UserMenu() {
   const pathname = usePathname();
   const { data: currentUser, isPending } = useCurrentUser();
@@ -32,7 +33,6 @@ export function UserMenu() {
         <AvatarFallback>{currentUser.name.charAt(0).toUpperCase()}</AvatarFallback>
       </Avatar>
       <span className="hidden text-sm sm:inline">{currentUser.name}</span>
-      {/* a plain form post: works before JavaScript loads, and the route redirects to /login */}
       <form action="/api/auth/logout" method="post">
         <Button type="submit" variant="ghost" size="sm">
           Sign out

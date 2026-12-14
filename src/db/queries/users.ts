@@ -10,11 +10,6 @@ export async function findUserById(userId: string) {
   return user ?? null;
 }
 
-export async function findUserByEmail(email: string) {
-  const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
-  return user ?? null;
-}
-
 // First sign-in creates the user; later sign-ins refresh email, name and photo from Google.
 export async function upsertUserFromGoogle(profile: GoogleProfile) {
   const [user] = await db

@@ -12,10 +12,10 @@ import {
 import { ApiError } from "@/lib/api/api-error";
 
 import {
-  doHashesMatch,
   findSessionIdInRefreshToken,
   generateRefreshToken,
   hashRefreshToken,
+  isSameHash,
   signAccessToken,
 } from "./tokens";
 
@@ -36,6 +36,9 @@ export type DeviceInfo = {
 // Two tabs refreshing at the same moment both send the same old token. The loser of that
 // race is not an attack, so within this window a reused token fails without revoking.
 const ROTATION_GRACE_MS = 30 * 1000;
+
+// thrown as CONFLICT, so the refresh route can tell "another tab won" from "signed out"
+export const LOST_RACE_MESSAGE = "Session was refreshed by another request";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -84,7 +87,8 @@ export async function rotateSession(refreshToken: string): Promise<IssuedTokens>
     newExpiresAt: refreshTokenExpiresAt,
   });
   if (!userId) {
-    await revokeIfRefreshTokenWasReused(sessionId, presentedHash);
+    const failure = await handleFailedRotation(sessionId, presentedHash);
+    if (failure === "lost_race") throw ApiError.conflict(LOST_RACE_MESSAGE);
     throw invalid;
   }
 
@@ -102,14 +106,27 @@ export async function endSession(refreshToken: string): Promise<void> {
   await revokeSession(sessionId, hashRefreshToken(refreshToken));
 }
 
-async function revokeIfRefreshTokenWasReused(sessionId: string, presentedHash: string) {
+// Why the conditional update matched nothing:
+// lost_race  the token was replaced by another tab a moment ago; that tab has fresh cookies
+// reused     an older token of a live session: maybe stolen, so the session is revoked
+// invalid    unknown, revoked or expired session
+async function handleFailedRotation(
+  sessionId: string,
+  presentedHash: string,
+): Promise<"lost_race" | "reused" | "invalid"> {
   const session = await findSessionRotationState(sessionId);
-  if (!session?.previousRefreshTokenHash || session.revokedAt) return;
-  if (!doHashesMatch(session.previousRefreshTokenHash, presentedHash)) return;
+  if (!session || session.revokedAt) return "invalid";
+  // still the current token, so it was the expiry that failed
+  if (isSameHash(session.refreshTokenHash, presentedHash)) return "invalid";
 
+  const isPreviousToken =
+    !!session.previousRefreshTokenHash &&
+    isSameHash(session.previousRefreshTokenHash, presentedHash);
   const isWithinGrace = Date.now() - session.lastRotatedAt.getTime() < ROTATION_GRACE_MS;
-  if (isWithinGrace) return;
+  if (isPreviousToken && isWithinGrace) return "lost_race";
 
+  // any other token of this session was rotated away earlier: someone kept a copy
   await revokeSession(sessionId);
   console.warn("Refresh token reuse detected, session revoked", { sessionId });
+  return "reused";
 }

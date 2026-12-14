@@ -1,6 +1,6 @@
 import "server-only";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import type { NextRequest } from "next/server";
 import { redirect } from "next/navigation";
 import { cache } from "react";
@@ -9,6 +9,7 @@ import { findUserOfActiveSession } from "@/db/queries/sessions";
 import { ApiError } from "@/lib/api/api-error";
 
 import { ACCESS_TOKEN_COOKIE } from "./cookies";
+import { CURRENT_PATH_HEADER, DEFAULT_NEXT_PATH } from "./next-path";
 import { verifyAccessToken } from "./tokens";
 
 // Data Access Layer for "who is calling". proxy.ts only checks the token's signature;
@@ -34,10 +35,13 @@ export const findCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 });
 
 // For pages that need a user. proxy.ts already refreshed an expired token, so a miss here
-// means the session really ended.
+// means the session really ended: clear its cookies, then /login, then back to this page.
 export async function getCurrentUser(): Promise<CurrentUser> {
   const user = await findCurrentUser();
-  if (!user) redirect("/login?error=session_expired");
+  if (!user) {
+    const currentPath = (await headers()).get(CURRENT_PATH_HEADER) ?? DEFAULT_NEXT_PATH;
+    redirect(`/api/auth/session-ended?next=${encodeURIComponent(currentPath)}`);
+  }
   return user;
 }
 

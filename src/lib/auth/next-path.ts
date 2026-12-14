@@ -5,6 +5,9 @@ export type LoginError = "google_sign_in_failed" | "google_sign_in_cancelled" | 
 
 export const DEFAULT_NEXT_PATH = "/";
 
+// set by proxy.ts on every page request, so server code knows where to come back to
+export const CURRENT_PATH_HEADER = "x-current-path";
+
 export function toSafeNextPath(value: string | null | undefined): string {
   if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) {
     return DEFAULT_NEXT_PATH;

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { ACCESS_TOKEN_COOKIE } from "@/lib/auth/cookies";
-import { toSafeNextPath } from "@/lib/auth/next-path";
+import { CURRENT_PATH_HEADER, toSafeNextPath } from "@/lib/auth/next-path";
 import { verifyAccessToken } from "@/lib/auth/tokens";
 
 // Optimistic check before every page: is the access token's signature valid and unexpired?
@@ -24,7 +24,12 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  if (isSignedIn) return NextResponse.next();
+  if (isSignedIn) {
+    // set here, not trusted from the browser: getCurrentUser() returns the user to this page
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set(CURRENT_PATH_HEADER, `${pathname}${search}`);
+    return NextResponse.next({ request: { headers: requestHeaders } });
+  }
 
   // The refresh cookie only travels to /api/auth, so the refresh route decides between
   // "fresh tokens, back to the page" and "/login".
@@ -46,5 +51,6 @@ async function hasValidAccessToken(request: NextRequest): Promise<boolean> {
 
 export const config = {
   // everything except API routes, Next.js internals and static files
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  // ("api/", not "api": a page like /api-keys still needs the check)
+  matcher: ["/((?!api/|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
 };

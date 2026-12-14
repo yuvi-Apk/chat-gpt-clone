@@ -17,6 +17,7 @@ const LOGIN_ERROR_MESSAGES: Record<LoginError, string> = {
   session_expired: "Your session has ended. Please sign in again.",
 };
 
+// searchParams is request data, so the options stream in; the fallback link already works.
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <main className="flex flex-1 items-center justify-center p-4">
@@ -26,7 +27,6 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           <CardDescription>Sign in to continue to ChatGPT Clone</CardDescription>
         </CardHeader>
         <CardContent>
-          {/* searchParams is request data, so it streams in; the fallback is already usable */}
           <Suspense fallback={<GoogleSignInLink href="/api/auth/google" />}>
             <LoginOptions searchParams={searchParams} />
           </Suspense>

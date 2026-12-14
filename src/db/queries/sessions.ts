@@ -62,6 +62,7 @@ export async function rotateRefreshToken(input: RotateRefreshTokenInput) {
 export async function findSessionRotationState(sessionId: string) {
   const [session] = await db
     .select({
+      refreshTokenHash: sessions.refreshTokenHash,
       previousRefreshTokenHash: sessions.previousRefreshTokenHash,
       lastRotatedAt: sessions.updatedAt,
       revokedAt: sessions.revokedAt,

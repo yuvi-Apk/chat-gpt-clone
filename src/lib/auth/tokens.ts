@@ -83,7 +83,7 @@ export function hashRefreshToken(refreshToken: string): string {
 }
 
 // constant time, so the comparison doesn't leak how much matched
-export function doHashesMatch(left: string, right: string): boolean {
+export function isSameHash(left: string, right: string): boolean {
   const leftBytes = Buffer.from(left);
   const rightBytes = Buffer.from(right);
   return leftBytes.length === rightBytes.length && timingSafeEqual(leftBytes, rightBytes);
