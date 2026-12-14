@@ -23,3 +23,7 @@ Rules live in `.claude/rules/`. `naming.md` (names and comments) loads when you 
 | Sync schema to Neon dev | `bun run db:push`                                         |
 | Migrations              | `bun run db:generate` then `bun run db:migrate`           |
 | Browse data             | `bun run db:studio`                                       |
+| Fill dev data           | `bun run db:seed`                                         |
+
+Migrations are generated into `src/db/migrations/`; name them with `bun run db:generate --name <what_changed>`.
+Never edit a migration that has already run.
