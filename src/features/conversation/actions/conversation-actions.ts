@@ -1,7 +1,6 @@
 "use server";
 
 import * as conversationQueries from "@/db/queries/conversations";
-import type { Conversation } from "@/db/schema";
 import { actionHandler } from "@/lib/actions/action-handler";
 import { ApiError } from "@/lib/api/api-error";
 import { requireActionUser } from "@/lib/auth/current-user";
@@ -15,26 +14,10 @@ import {
   type ListConversationsInput,
   type UpdateConversationInput,
 } from "../schemas/conversation-schemas";
+import { toConversationDto, type ConversationDto } from "../utils/conversation-dto";
 
 // Call these from Client Components through runAction (src/lib/api-client.ts).
 // Every action scopes by the signed-in user, never by an id from the client.
-
-// what the UI renders; the owner's id stays on the server
-export type ConversationDto = Omit<Conversation, "userId">;
-
-function toConversationDto(conversation: Conversation): ConversationDto {
-  return {
-    id: conversation.id,
-    title: conversation.title,
-    model: conversation.model,
-    systemPrompt: conversation.systemPrompt,
-    isPinned: conversation.isPinned,
-    isArchived: conversation.isArchived,
-    lastMessageAt: conversation.lastMessageAt,
-    createdAt: conversation.createdAt,
-    updatedAt: conversation.updatedAt,
-  };
-}
 
 export const listConversationsAction = actionHandler(
   async (input?: ListConversationsInput): Promise<ConversationDto[]> => {

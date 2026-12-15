@@ -17,8 +17,9 @@ export function getMessageText(message: Pick<UIMessage, "parts">) {
   return message.parts.filter(isTextUIPart).map((part) => part.text).join("");
 }
 
-export async function loadChatMessages(conversationId: string): Promise<ChatUIMessage[]> {
-  return toUIMessages(await messageQueries.listMessagesOfConversation(conversationId));
+// The messages the model reads word for word; older ones are in conversation.summary.
+export async function loadUnsummarizedChatMessages(conversationId: string): Promise<ChatUIMessage[]> {
+  return toUIMessages(await messageQueries.listUnsummarizedMessagesOfConversation(conversationId));
 }
 
 type SavedUserMessage = {

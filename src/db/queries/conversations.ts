@@ -1,7 +1,7 @@
-import { and, desc, eq, lt } from "drizzle-orm";
+import { and, desc, eq, exists, inArray, isNull, lt } from "drizzle-orm";
 
 import { db } from "@/db";
-import { conversations, type NewConversation } from "@/db/schema";
+import { conversations, messages, type NewConversation } from "@/db/schema";
 
 // Every function takes the owner's userId, so a guessed conversationId reads nothing.
 
@@ -78,6 +78,47 @@ export async function replaceConversationTitleIfUnchanged(
     .where(and(eq(conversations.id, conversationId), eq(conversations.title, expectedTitle)))
     .returning({ id: conversations.id });
   return updated.length > 0;
+}
+
+// Compare-and-set, as one transaction: the new summary replaces `previousSummary` and its messages
+// are flagged, or nothing changes (another summary got there first). Returns whether it was saved.
+export async function saveConversationSummary(
+  conversationId: string,
+  previousSummary: string | null,
+  newSummary: string,
+  summarizedMessageIds: string[],
+) {
+  const [updatedConversations] = await db.batch([
+    db
+      .update(conversations)
+      .set({ summary: newSummary })
+      .where(
+        and(
+          eq(conversations.id, conversationId),
+          previousSummary === null
+            ? isNull(conversations.summary)
+            : eq(conversations.summary, previousSummary),
+        ),
+      )
+      .returning({ id: conversations.id }),
+    // only if the update above won
+    db
+      .update(messages)
+      .set({ isSummarized: true })
+      .where(
+        and(
+          eq(messages.conversationId, conversationId),
+          inArray(messages.id, summarizedMessageIds),
+          exists(
+            db
+              .select({ id: conversations.id })
+              .from(conversations)
+              .where(and(eq(conversations.id, conversationId), eq(conversations.summary, newSummary))),
+          ),
+        ),
+      ),
+  ]);
+  return updatedConversations.length > 0;
 }
 
 // Its messages go too (cascade). false when not found or not the user's.

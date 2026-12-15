@@ -30,7 +30,7 @@ import {
 } from "@/components/ui/sidebar";
 import { showErrorToast } from "@/lib/show-error-toast";
 
-import type { ConversationDto } from "../actions/conversation-actions";
+import type { ConversationDto } from "../utils/conversation-dto";
 import { useDeleteConversation, useUpdateConversation } from "../hooks/use-conversations";
 import { MAX_CONVERSATION_TITLE_LENGTH } from "../schemas/conversation-schemas";
 
