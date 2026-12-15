@@ -14,10 +14,13 @@
     "db:seed": "bun src/db/seed/index.ts"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "4.0.120",
+    "@ai-sdk/react": "4.0.201",
     "@base-ui/react": "^1.9.0",
     "@neondatabase/serverless": "^1.2.2",
     "@shadcn/react": "^0.3.1",
     "@tanstack/react-query": "^5.108.7",
+    "ai": "7.1.5",
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",
     "cn": "^0.5.2",

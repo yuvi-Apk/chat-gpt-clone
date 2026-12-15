@@ -1,83 +1,98 @@
 "use client";
 
-import { Check, Copy, Pencil, TriangleAlert } from "lucide-react";
+import { isReasoningUIPart, isTextUIPart } from "ai";
+import { Brain, Check, ChevronRight, Copy, Pencil, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 
-import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { BrandMark } from "@/components/layouts/brand-mark";
+import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import type { ChatUIMessage } from "@/features/ai/utils/to-ui-message";
 import { showErrorToast } from "@/lib/show-error-toast";
 import { cn } from "@/lib/utils";
 
-import type { MessageDto } from "../actions/message-actions";
 import { useUpdateMessage } from "../hooks/use-messages";
 import { MAX_MESSAGE_LENGTH } from "../schemas/message-schemas";
 
 type MessageItemProps = {
-  message: Pick<MessageDto, "id" | "role" | "status" | "content">;
+  message: ChatUIMessage;
   conversationId: string;
-  isSending?: boolean; // optimistic copy, not saved yet
+  isStreaming?: boolean; // this answer is still arriving
+  onEditSaved: (messageId: string, content: string) => void;
 };
 
-export function MessageItem({ message, conversationId, isSending = false }: MessageItemProps) {
+export function MessageItem({ message, conversationId, isStreaming = false, onEditSaved }: MessageItemProps) {
   if (message.role === "user") {
-    return <UserMessage message={message} conversationId={conversationId} isSending={isSending} />;
+    return <UserMessage message={message} conversationId={conversationId} onEditSaved={onEditSaved} />;
   }
-  return <AssistantMessage message={message} />;
+  return <AssistantMessage message={message} isStreaming={isStreaming} />;
+}
+
+function readMessageText(message: ChatUIMessage) {
+  return message.parts.filter(isTextUIPart).map((part) => part.text).join("");
 }
 
 // ===========================================================================
 // User
 // ===========================================================================
 
-function UserMessage({ message, conversationId, isSending }: Required<MessageItemProps>) {
+type UserMessageProps = Omit<MessageItemProps, "isStreaming">;
+
+function UserMessage({ message, conversationId, onEditSaved }: UserMessageProps) {
   const [isEditing, setIsEditing] = useState(false);
+  const content = readMessageText(message);
 
   if (isEditing) {
     return (
       <EditMessageForm
-        message={message}
+        messageId={message.id}
+        initialContent={content}
         conversationId={conversationId}
+        onSaved={(savedContent) => onEditSaved(message.id, savedContent)}
         onDone={() => setIsEditing(false)}
       />
     );
   }
 
   return (
-    <div className={cn("group/message flex flex-col items-end gap-1", isSending && "opacity-60")}>
+    <div className="group/message flex flex-col items-end gap-1">
       <div className="max-w-[85%] rounded-3xl rounded-br-lg bg-[oklch(from_var(--primary)_0.95_calc(c*0.35)_h)] px-4 py-2.5 text-[0.95rem] leading-relaxed whitespace-pre-wrap wrap-break-word text-foreground dark:bg-[oklch(from_var(--primary)_0.3_calc(c*0.4)_h)]">
-        {message.content}
+        {content}
       </div>
-      {!isSending && (
-        <MessageActions className="justify-end">
-          <CopyMessageButton content={message.content} />
-          <MessageActionButton label="Edit" onClick={() => setIsEditing(true)}>
-            <Pencil />
-          </MessageActionButton>
-        </MessageActions>
-      )}
+      <MessageActions className="justify-end">
+        <CopyMessageButton content={content} />
+        <MessageActionButton label="Edit" onClick={() => setIsEditing(true)}>
+          <Pencil />
+        </MessageActionButton>
+      </MessageActions>
     </div>
   );
 }
 
 type EditMessageFormProps = {
-  message: MessageItemProps["message"];
+  messageId: string;
+  initialContent: string;
   conversationId: string;
+  onSaved: (content: string) => void;
   onDone: () => void;
 };
 
-function EditMessageForm({ message, conversationId, onDone }: EditMessageFormProps) {
-  const [content, setContent] = useState(message.content);
+function EditMessageForm({ messageId, initialContent, conversationId, onSaved, onDone }: EditMessageFormProps) {
+  const [content, setContent] = useState(initialContent);
   const updateMessage = useUpdateMessage(conversationId);
   const trimmedContent = content.trim();
-  const canSave = trimmedContent.length > 0 && trimmedContent !== message.content;
+  const canSave = trimmedContent.length > 0 && trimmedContent !== initialContent;
 
   function saveContent() {
     if (!canSave) return onDone();
     updateMessage.mutate(
-      { messageId: message.id, content: trimmedContent },
+      { messageId, content: trimmedContent },
       {
-        onSuccess: onDone,
+        onSuccess: () => {
+          onSaved(trimmedContent);
+          onDone();
+        },
         onError: (error) => showErrorToast("Couldn't save your edit", error),
       },
     );
@@ -123,31 +138,72 @@ function EditMessageForm({ message, conversationId, onDone }: EditMessageFormPro
 // Assistant
 // ===========================================================================
 
-function AssistantMessage({ message }: { message: MessageItemProps["message"] }) {
+function AssistantMessage({ message, isStreaming }: { message: ChatUIMessage; isStreaming: boolean }) {
+  const content = readMessageText(message);
+  const reasoningText = message.parts
+    .filter(isReasoningUIPart)
+    .map((part) => part.text)
+    .join("\n\n")
+    .trim();
+  const isThinking = isStreaming && !content;
+  const isCutOff = message.metadata?.status === "error";
+
   return (
     <div className="group/message flex gap-3">
-      <BrandMark className="mt-0.5 size-7" />
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        {message.status === "pending" && !message.content ? (
-          <TypingIndicator />
-        ) : (
-          <div className="pt-0.5 text-[0.95rem] leading-relaxed whitespace-pre-wrap wrap-break-word">
-            {message.content}
-          </div>
+      <BrandMark className={cn("mt-0.5 size-7", isThinking && "animate-pulse")} />
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        {(reasoningText || isThinking) && (
+          <ReasoningSummary text={reasoningText} isThinking={isThinking} />
         )}
-        {message.status === "error" && (
+        {content ? (
+          <div className="pt-0.5 text-[0.95rem] leading-relaxed whitespace-pre-wrap wrap-break-word">
+            {content}
+            {isStreaming && (
+              <span
+                aria-hidden="true"
+                className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-pulse rounded-sm bg-primary/70"
+              />
+            )}
+          </div>
+        ) : (
+          isThinking && !reasoningText && <TypingIndicator />
+        )}
+        {isCutOff && (
           <p className="flex items-center gap-1.5 text-xs text-destructive">
             <TriangleAlert className="size-3.5" />
             This answer stopped early.
           </p>
         )}
-        {message.status === "complete" && (
+        {!isStreaming && content && (
           <MessageActions>
-            <CopyMessageButton content={message.content} />
+            <CopyMessageButton content={content} />
           </MessageActions>
         )}
       </div>
     </div>
+  );
+}
+
+// Claude's summarized reasoning: open while it thinks, folded once the answer starts.
+function ReasoningSummary({ text, isThinking }: { text: string; isThinking: boolean }) {
+  const [isOpenByUser, setIsOpenByUser] = useState<boolean | null>(null);
+  const isOpen = isOpenByUser ?? isThinking;
+
+  return (
+    <Collapsible open={isOpen} onOpenChange={setIsOpenByUser}>
+      <CollapsibleTrigger className="group/reasoning flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
+        <Brain className={cn("size-3.5", isThinking && "animate-pulse text-primary")} />
+        {isThinking ? "Thinking…" : "Thought process"}
+        <ChevronRight className="size-3.5 transition-transform group-data-panel-open/reasoning:rotate-90" />
+      </CollapsibleTrigger>
+      {text && (
+        <CollapsibleContent>
+          <div className="mt-2 border-l-2 border-primary/25 pl-3 text-[0.825rem] leading-relaxed whitespace-pre-wrap text-muted-foreground">
+            {text}
+          </div>
+        </CollapsibleContent>
+      )}
+    </Collapsible>
   );
 }
 

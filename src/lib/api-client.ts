@@ -39,15 +39,23 @@ async function readErrorCode(response: Response): Promise<ApiErrorCode | null> {
   }
 }
 
-// Returns the response's `data`; throws ApiClientError with the server's code and message.
-export async function apiFetch<TData>(path: string, init?: RequestInit): Promise<TData> {
-  let response = await fetch(path, init);
+// fetch that refreshes the session once on TOKEN_EXPIRED and sends the request again.
+// Also used by the chat stream (useChat's transport), whose body is a string and can be resent.
+export const fetchWithSessionRefresh: typeof fetch = async (input, init) => {
+  let response = await fetch(input, init);
 
   if (response.status === 401 && (await readErrorCode(response)) === "TOKEN_EXPIRED") {
     await refreshSession();
     // retry even when this refresh lost a race with another tab: that tab's cookies are fresh
-    response = await fetch(path, init);
+    response = await fetch(input, init);
   }
+
+  return response;
+};
+
+// Returns the response's `data`; throws ApiClientError with the server's code and message.
+export async function apiFetch<TData>(path: string, init?: RequestInit): Promise<TData> {
+  const response = await fetchWithSessionRefresh(path, init);
 
   let body: ApiBody<TData>;
   try {

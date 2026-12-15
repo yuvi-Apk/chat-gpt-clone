@@ -19,6 +19,9 @@ const envSchema = z.object({
   // Signs access tokens. Generate with: openssl rand -base64 48
   AUTH_SECRET: z.string().min(32, "must be at least 32 characters (use a long random value)"),
 
+  // console.anthropic.com -> API keys. Used by the chat route (src/features/ai).
+  ANTHROPIC_API_KEY: z.string().min(1),
+
   ACCESS_TOKEN_TTL_MINUTES: z.coerce.number().int().min(1).max(60).default(15),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
 });
