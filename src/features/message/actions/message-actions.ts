@@ -4,6 +4,7 @@ import * as conversationQueries from "@/db/queries/conversations";
 import * as messageQueries from "@/db/queries/messages";
 import { DEFAULT_CONVERSATION_TITLE, type Message } from "@/db/schema";
 import { conversationIdSchema } from "@/features/conversation/schemas/conversation-schemas";
+import { toTitleFromMessage } from "@/features/conversation/utils/title-from-message";
 import { actionHandler } from "@/lib/actions/action-handler";
 import { ApiError } from "@/lib/api/api-error";
 import { requireActionUser } from "@/lib/auth/current-user";
@@ -14,8 +15,6 @@ import { messageContentSchema, messageIdSchema } from "../schemas/message-schema
 // Only the user's own messages; the assistant's answers are written by the chat route.
 
 export type MessageDto = Omit<Message, "metadata" | "updatedAt">; // metadata is server-side bookkeeping
-
-const TITLE_FROM_MESSAGE_MAX_LENGTH = 48; // characters
 
 function toMessageDto(message: Message): MessageDto {
   return {
@@ -38,12 +37,6 @@ async function getConversationOfActionUser(conversationId: string) {
   );
   if (!conversation) throw ApiError.notFound("Conversation not found");
   return conversation;
-}
-
-function toTitleFromMessage(content: string) {
-  return content.length > TITLE_FROM_MESSAGE_MAX_LENGTH
-    ? `${content.slice(0, TITLE_FROM_MESSAGE_MAX_LENGTH)}…`
-    : content;
 }
 
 export const listMessagesAction = actionHandler(

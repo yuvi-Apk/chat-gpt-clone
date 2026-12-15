@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp } from "lucide-react";
+import { ArrowUp, Square } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ type ChatComposerProps = {
   // rejects when the send failed; the text is put back so nothing typed is lost
   onSend: (content: string) => Promise<unknown>;
   isSending: boolean;
+  onStop?: () => void; // while an answer streams: the send button becomes Stop
   placeholder?: string;
   autoFocus?: boolean;
   className?: string;
@@ -20,6 +21,7 @@ type ChatComposerProps = {
 export function ChatComposer({
   onSend,
   isSending,
+  onStop,
   placeholder = "Message ChatGPT Clone",
   autoFocus = false,
   className,
@@ -71,15 +73,27 @@ export function ChatComposer({
           <span className="pl-2 text-[0.7rem] text-muted-foreground/70 max-sm:hidden">
             <kbd className="font-sans">Enter</kbd> to send · <kbd className="font-sans">Shift + Enter</kbd> for a new line
           </span>
-          <Button
-            type="submit"
-            size="icon"
-            disabled={!canSend}
-            aria-label="Send message"
-            className="ml-auto size-9 rounded-full transition-transform enabled:hover:scale-105 disabled:bg-muted-foreground/25 disabled:text-background disabled:opacity-100"
-          >
-            <ArrowUp className="size-4.5" strokeWidth={2.5} />
-          </Button>
+          {onStop ? (
+            <Button
+              type="button"
+              size="icon"
+              onClick={onStop}
+              aria-label="Stop the answer"
+              className="ml-auto size-9 rounded-full bg-foreground text-background hover:bg-foreground/85"
+            >
+              <Square className="size-3.5 fill-current" />
+            </Button>
+          ) : (
+            <Button
+              type="submit"
+              size="icon"
+              disabled={!canSend}
+              aria-label="Send message"
+              className="ml-auto size-9 rounded-full transition-transform enabled:hover:scale-105 disabled:bg-muted-foreground/25 disabled:text-background disabled:opacity-100"
+            >
+              <ArrowUp className="size-4.5" strokeWidth={2.5} />
+            </Button>
+          )}
         </div>
       </form>
     </div>

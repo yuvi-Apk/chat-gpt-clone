@@ -3,11 +3,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 
-import { createMessageAction } from "@/features/message/actions/message-actions";
+import { setPendingFirstMessage } from "@/features/ai/utils/pending-first-messages";
 import { messageQueryKeys } from "@/features/message/utils/message-query-keys";
 import { runAction } from "@/lib/api-client";
 
 import {
+  type ConversationDto,
   createConversationAction,
   deleteConversationAction,
   getConversationAction,
@@ -49,20 +50,19 @@ export function useCreateConversation() {
   });
 }
 
-// The home page's first message: a new conversation holding it, then open it.
+// The home page's first message: a new conversation, then open it. The chat page sends the
+// text, so Claude's answer streams there.
 export function useStartConversation() {
   const queryClient = useQueryClient();
   const router = useRouter();
 
-  return useMutation({
-    mutationFn: async (content: string) => {
-      const conversation = await runAction(createConversationAction);
-      await runAction(createMessageAction, conversation.id, content);
-      return conversation;
-    },
-    onSuccess: (conversation) => {
+  // variables: the first message's text, used once the conversation exists
+  return useMutation<ConversationDto, Error, string>({
+    mutationFn: () => runAction(createConversationAction),
+    onSuccess: (conversation, content) => {
+      setPendingFirstMessage(conversation.id, content);
       router.push(`/c/${conversation.id}`);
-      return queryClient.invalidateQueries({ queryKey: conversationQueryKeys.all });
+      return queryClient.invalidateQueries({ queryKey: conversationQueryKeys.lists() });
     },
   });
 }

@@ -2,6 +2,7 @@
 
 import { MessageSquareOff } from "lucide-react";
 import Link from "next/link";
+import { useEffect, useMemo } from "react";
 
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -13,10 +14,12 @@ import {
   MessageScrollerViewport,
 } from "@/components/ui/message-scroller";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useConversationChat } from "@/features/ai/hooks/use-conversation-chat";
+import { takePendingFirstMessage } from "@/features/ai/utils/pending-first-messages";
+import { toUIMessages, type ChatUIMessage } from "@/features/ai/utils/to-ui-message";
 import { ChatComposer } from "@/features/message/components/chat-composer";
 import { MessageItem } from "@/features/message/components/message-item";
-import { useCreateMessage, useMessages } from "@/features/message/hooks/use-messages";
-import { showErrorToast } from "@/lib/show-error-toast";
+import { useMessages } from "@/features/message/hooks/use-messages";
 
 import { useConversation } from "../hooks/use-conversations";
 
@@ -24,49 +27,89 @@ type ConversationViewProps = {
   conversationId: string;
 };
 
+// Loads the saved history once, then hands the conversation to useChat for streaming.
 export function ConversationView({ conversationId }: ConversationViewProps) {
   const conversationQuery = useConversation(conversationId);
   const messagesQuery = useMessages(conversationId);
-  const createMessage = useCreateMessage(conversationId);
 
-  if (conversationQuery.isError) return <ConversationNotFound />;
-
-  function sendMessage(content: string) {
-    return createMessage.mutateAsync(content, {
-      onError: (error) => showErrorToast("Couldn't send your message", error),
-    });
-  }
+  if (conversationQuery.isError || messagesQuery.isError) return <ConversationNotFound />;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      {messagesQuery.data ? (
+        <ChatThread conversationId={conversationId} savedMessages={messagesQuery.data} />
+      ) : (
+        <>
+          <div className="mx-auto w-full max-w-3xl flex-1 px-4 pt-6 sm:px-6">
+            <MessagesSkeleton />
+          </div>
+          <ComposerDock>
+            <ChatComposer onSend={async () => {}} isSending placeholder="Loading…" />
+          </ComposerDock>
+        </>
+      )}
+    </div>
+  );
+}
+
+type ChatThreadProps = {
+  conversationId: string;
+  savedMessages: Parameters<typeof toUIMessages>[0];
+};
+
+function ChatThread({ conversationId, savedMessages }: ChatThreadProps) {
+  // only the first load seeds useChat; after that it owns the messages
+  const initialMessages = useMemo(() => toUIMessages(savedMessages), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const { messages, sendMessage, status, stop, setMessages } = useConversationChat({
+    conversationId,
+    initialMessages,
+  });
+
+  const isBusy = status === "submitted" || status === "streaming";
+  const lastMessage = messages.at(-1);
+
+  // the first message typed on the home page
+  useEffect(() => {
+    const pendingText = takePendingFirstMessage(conversationId);
+    if (pendingText) void sendMessage({ text: pendingText });
+  }, [conversationId, sendMessage]);
+
+  function replaceMessageText(messageId: string, content: string) {
+    setMessages((currentMessages: ChatUIMessage[]) =>
+      currentMessages.map((message) =>
+        message.id === messageId ? { ...message, parts: [{ type: "text", text: content }] } : message,
+      ),
+    );
+  }
+
+  return (
+    <>
       <MessageScrollerProvider autoScroll defaultScrollPosition="end">
         <MessageScroller className="flex-1">
           <MessageScrollerViewport aria-label="Messages">
             <MessageScrollerContent className="mx-auto w-full max-w-3xl gap-7 px-4 pt-6 pb-10 sm:px-6">
-              {messagesQuery.isPending ? (
-                <MessagesSkeleton />
-              ) : (
-                messagesQuery.data?.map((message) => (
-                  <MessageScrollerItem
-                    key={message.id}
-                    messageId={message.id}
-                    scrollAnchor={message.role === "user"}
-                  >
-                    <MessageItem message={message} conversationId={conversationId} />
-                  </MessageScrollerItem>
-                ))
-              )}
-              {createMessage.isPending && (
-                <MessageScrollerItem messageId="sending" scrollAnchor>
+              {messages.map((message) => (
+                <MessageScrollerItem
+                  key={message.id}
+                  messageId={message.id}
+                  scrollAnchor={message.role === "user"}
+                >
                   <MessageItem
-                    message={{
-                      id: "sending",
-                      role: "user",
-                      status: "pending",
-                      content: createMessage.variables,
-                    }}
+                    message={message}
                     conversationId={conversationId}
-                    isSending
+                    isStreaming={status === "streaming" && message.id === lastMessage?.id && message.role === "assistant"}
+                    onEditSaved={replaceMessageText}
+                  />
+                </MessageScrollerItem>
+              ))}
+              {/* sent, nothing back yet: a placeholder answer */}
+              {status === "submitted" && lastMessage?.role === "user" && (
+                <MessageScrollerItem messageId="waiting-for-answer">
+                  <MessageItem
+                    message={{ id: "waiting-for-answer", role: "assistant", parts: [] }}
+                    conversationId={conversationId}
+                    isStreaming
+                    onEditSaved={replaceMessageText}
                   />
                 </MessageScrollerItem>
               )}
@@ -76,9 +119,22 @@ export function ConversationView({ conversationId }: ConversationViewProps) {
         </MessageScroller>
       </MessageScrollerProvider>
 
-      <div className="shrink-0 bg-linear-to-t from-background from-60% to-transparent px-3 pt-2 pb-3 sm:px-6 sm:pb-5">
-        <ChatComposer onSend={sendMessage} isSending={createMessage.isPending} autoFocus />
-      </div>
+      <ComposerDock>
+        <ChatComposer
+          onSend={(content) => sendMessage({ text: content })}
+          isSending={isBusy}
+          onStop={isBusy ? () => void stop() : undefined}
+          autoFocus
+        />
+      </ComposerDock>
+    </>
+  );
+}
+
+function ComposerDock({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="shrink-0 bg-linear-to-t from-background from-60% to-transparent px-3 pt-2 pb-3 sm:px-6 sm:pb-5">
+      {children}
     </div>
   );
 }
