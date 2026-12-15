@@ -1,8 +1,10 @@
 import { convertToModelMessages, streamText, validateUIMessages } from "ai";
+import { after } from "next/server";
 
 import { findConversationOfUser } from "@/db/queries/conversations";
 import { chatRequestSchema } from "@/features/ai/schemas/chat-request-schema";
-import { loadChatMessages, saveAssistantMessage, saveUserMessageOnce } from "@/features/ai/server/chat-store";
+import { getMessageText, loadChatMessages, saveAssistantMessage, saveUserMessageOnce } from "@/features/ai/server/chat-store";
+import { generateConversationTitle } from "@/features/ai/server/generate-conversation-title";
 import {
   CHAT_INSTRUCTIONS,
   CHAT_PROVIDER_OPTIONS,
@@ -28,7 +30,19 @@ export const POST = apiHandler(async (request) => {
   if (!conversation) throw ApiError.notFound("Conversation not found");
 
   // 6-7. history from the database, plus the new message saved once (a retry sends the same id)
-  await saveUserMessageOnce(conversation, newMessage);
+  const { placeholderTitle } = await saveUserMessageOnce(conversation, newMessage);
+
+  // first message: Claude names the conversation in parallel with the answer, so the title is
+  // ready long before the stream ends. after() only keeps the work alive past the response.
+  if (placeholderTitle) {
+    const titlePromise = generateConversationTitle(
+      conversation.id,
+      getMessageText(newMessage),
+      placeholderTitle,
+    );
+    after(() => titlePromise);
+  }
+
   const savedMessages = await loadChatMessages(conversation.id);
   const isNewMessageInHistory = savedMessages.some((message) => message.id === newMessage.id);
   const messages = await validateUIMessages({

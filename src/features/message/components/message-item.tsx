@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 
 import { useUpdateMessage } from "../hooks/use-messages";
 import { MAX_MESSAGE_LENGTH } from "../schemas/message-schemas";
+import { MarkdownContent } from "./markdown-content";
 
 type MessageItemProps = {
   message: ChatUIMessage;
@@ -156,12 +157,12 @@ function AssistantMessage({ message, isStreaming }: { message: ChatUIMessage; is
           <ReasoningSummary text={reasoningText} isThinking={isThinking} />
         )}
         {content ? (
-          <div className="pt-0.5 text-[0.95rem] leading-relaxed whitespace-pre-wrap wrap-break-word">
-            {content}
+          <div className="pt-0.5">
+            <MarkdownContent text={content} isStreaming={isStreaming} />
             {isStreaming && (
               <span
                 aria-hidden="true"
-                className="ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-pulse rounded-sm bg-primary/70"
+                className="mt-1 inline-block size-2.5 animate-pulse rounded-full bg-primary/70"
               />
             )}
           </div>
@@ -198,8 +199,8 @@ function ReasoningSummary({ text, isThinking }: { text: string; isThinking: bool
       </CollapsibleTrigger>
       {text && (
         <CollapsibleContent>
-          <div className="mt-2 border-l-2 border-primary/25 pl-3 text-[0.825rem] leading-relaxed whitespace-pre-wrap text-muted-foreground">
-            {text}
+          <div className="mt-2 border-l-2 border-primary/25 pl-3 text-muted-foreground">
+            <MarkdownContent text={text} isStreaming={isThinking} className="text-[0.825rem] leading-relaxed" />
           </div>
         </CollapsibleContent>
       )}

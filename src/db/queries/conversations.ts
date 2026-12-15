@@ -65,6 +65,21 @@ export async function updateConversationOfUser(
   return conversation ?? null;
 }
 
+// Compare-and-set: only when the title is still `expectedTitle`, so a later rename by the
+// user is never overwritten. false when it changed (or the conversation is gone).
+export async function replaceConversationTitleIfUnchanged(
+  conversationId: string,
+  expectedTitle: string,
+  newTitle: string,
+) {
+  const updated = await db
+    .update(conversations)
+    .set({ title: newTitle })
+    .where(and(eq(conversations.id, conversationId), eq(conversations.title, expectedTitle)))
+    .returning({ id: conversations.id });
+  return updated.length > 0;
+}
+
 // Its messages go too (cascade). false when not found or not the user's.
 export async function deleteConversationOfUser(conversationId: string, userId: string) {
   const deleted = await db

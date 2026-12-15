@@ -21,11 +21,20 @@ export async function loadChatMessages(conversationId: string): Promise<ChatUIMe
   return toUIMessages(await messageQueries.listMessagesOfConversation(conversationId));
 }
 
+type SavedUserMessage = {
+  // set when this message named a still-untitled conversation: a quick title from its text,
+  // for generateConversationTitle to replace
+  placeholderTitle: string | null;
+};
+
 // Idempotent: a retried request carries the same message id, so it's saved once.
 // The first message also names a still-untitled conversation.
-export async function saveUserMessageOnce(conversation: Conversation, message: UIMessage) {
+export async function saveUserMessageOnce(
+  conversation: Conversation,
+  message: UIMessage,
+): Promise<SavedUserMessage> {
   const existingMessage = await messageQueries.findMessageOfConversation(message.id, conversation.id);
-  if (existingMessage) return;
+  if (existingMessage) return { placeholderTitle: null };
 
   const content = getMessageText(message);
   await messageQueries.createMessage({
@@ -37,11 +46,13 @@ export async function saveUserMessageOnce(conversation: Conversation, message: U
     parts: message.parts,
   });
 
-  if (conversation.title === DEFAULT_CONVERSATION_TITLE) {
-    await conversationQueries.updateConversationOfUser(conversation.id, conversation.userId, {
-      title: toTitleFromMessage(content),
-    });
-  }
+  if (conversation.title !== DEFAULT_CONVERSATION_TITLE) return { placeholderTitle: null };
+
+  const placeholderTitle = toTitleFromMessage(content);
+  await conversationQueries.updateConversationOfUser(conversation.id, conversation.userId, {
+    title: placeholderTitle,
+  });
+  return { placeholderTitle };
 }
 
 // Called once the stream ends; an aborted or failed answer keeps what arrived, marked "error".
