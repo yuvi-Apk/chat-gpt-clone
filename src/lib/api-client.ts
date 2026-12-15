@@ -1,5 +1,6 @@
 import type { ApiErrorCode } from "@/lib/api/api-error";
 import type { ApiBody } from "@/lib/api/api-response";
+import type { ActionResult } from "@/lib/actions/action-result";
 
 // fetch for our own /api routes, from Client Components. On TOKEN_EXPIRED it refreshes the
 // session once and retries, so callers never deal with expired access tokens.
@@ -57,4 +58,21 @@ export async function apiFetch<TData>(path: string, init?: RequestInit): Promise
 
   if (!body.success) throw new ApiClientError(response.status, body.code, body.message);
   return body.data;
+}
+
+// apiFetch for Server Actions: same refresh-and-retry, same ApiClientError.
+// runAction(listConversationsAction, { isArchived: false })
+export async function runAction<TArgs extends unknown[], TData>(
+  action: (...args: TArgs) => Promise<ActionResult<TData>>,
+  ...args: TArgs
+): Promise<TData> {
+  let result = await action(...args);
+
+  if (!result.success && result.code === "TOKEN_EXPIRED") {
+    await refreshSession();
+    result = await action(...args);
+  }
+
+  if (!result.success) throw new ApiClientError(result.statusCode, result.code, result.message);
+  return result.data;
 }
