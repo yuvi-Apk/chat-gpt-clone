@@ -11,6 +11,8 @@ import { verifyAccessToken } from "@/lib/auth/tokens";
 
 const PUBLIC_PATHS = new Set(["/login"]);
 
+const SERVER_ACTION_HEADER = "next-action"; // set by Next.js on every Server Action call
+
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const isSignedIn = await hasValidAccessToken(request);
@@ -21,6 +23,12 @@ export async function proxy(request: NextRequest) {
       const nextPath = toSafeNextPath(request.nextUrl.searchParams.get("next"));
       return NextResponse.redirect(new URL(nextPath, request.url));
     }
+    return NextResponse.next();
+  }
+
+  // A Server Action is a POST to the page's path. A redirect would break the call, so let it
+  // through: requireActionUser checks the session and answers TOKEN_EXPIRED for runAction to refresh.
+  if (!isSignedIn && request.method === "POST" && request.headers.has(SERVER_ACTION_HEADER)) {
     return NextResponse.next();
   }
 

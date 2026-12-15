@@ -51,3 +51,12 @@ export async function updateMessageOfConversation(
     .returning();
   return message ?? null;
 }
+
+// false when not in this conversation.
+export async function deleteMessageOfConversation(messageId: string, conversationId: string) {
+  const deleted = await db
+    .delete(messages)
+    .where(and(eq(messages.id, messageId), eq(messages.conversationId, conversationId)))
+    .returning({ id: messages.id });
+  return deleted.length > 0;
+}

@@ -3,6 +3,8 @@ import { boolean, index, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { createTable } from "../helpers/create-table";
 import { users } from "./users";
 
+export const DEFAULT_CONVERSATION_TITLE = "New Chat"; // replaced by the first message
+
 // One chat thread. lastMessageAt orders the sidebar; updatedAt also moves on rename or pin.
 export const conversations = createTable(
   "conversations",
@@ -10,7 +12,7 @@ export const conversations = createTable(
     userId: uuid()
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    title: text().notNull().default("New Chat"),
+    title: text().notNull().default(DEFAULT_CONVERSATION_TITLE),
     model: text(), // e.g. openai/gpt-4.1; null = the app's default model
     systemPrompt: text(),
     isPinned: boolean().notNull().default(false),

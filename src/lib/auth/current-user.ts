@@ -45,13 +45,23 @@ export async function getCurrentUser(): Promise<CurrentUser> {
   return user;
 }
 
+// For Server Actions (wrapped in actionHandler). Same errors as requireUser: runAction refreshes
+// on TOKEN_EXPIRED and calls the action again.
+export async function requireActionUser(): Promise<CurrentUser> {
+  const accessToken = (await cookies()).get(ACCESS_TOKEN_COOKIE)?.value;
+  return requireUserWithAccessToken(accessToken);
+}
+
 // ===========================================================================
 // Route Handlers
 // ===========================================================================
 
 // Throws TOKEN_EXPIRED, so the client refreshes and retries, or UNAUTHORIZED.
 export async function requireUser(request: NextRequest): Promise<CurrentUser> {
-  const accessToken = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value;
+  return requireUserWithAccessToken(request.cookies.get(ACCESS_TOKEN_COOKIE)?.value);
+}
+
+async function requireUserWithAccessToken(accessToken: string | undefined): Promise<CurrentUser> {
   // the cookie expires with the token, so a missing cookie usually means "expired": try a refresh
   if (!accessToken) throw ApiError.tokenExpired("Not signed in");
 
