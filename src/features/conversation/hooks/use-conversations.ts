@@ -1,7 +1,9 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 
+import { createMessageAction } from "@/features/message/actions/message-actions";
 import { messageQueryKeys } from "@/features/message/utils/message-query-keys";
 import { runAction } from "@/lib/api-client";
 
@@ -44,6 +46,24 @@ export function useCreateConversation() {
   return useMutation({
     mutationFn: (input?: CreateConversationInput) => runAction(createConversationAction, input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: conversationQueryKeys.lists() }),
+  });
+}
+
+// The home page's first message: a new conversation holding it, then open it.
+export function useStartConversation() {
+  const queryClient = useQueryClient();
+  const router = useRouter();
+
+  return useMutation({
+    mutationFn: async (content: string) => {
+      const conversation = await runAction(createConversationAction);
+      await runAction(createMessageAction, conversation.id, content);
+      return conversation;
+    },
+    onSuccess: (conversation) => {
+      router.push(`/c/${conversation.id}`);
+      return queryClient.invalidateQueries({ queryKey: conversationQueryKeys.all });
+    },
   });
 }
 
