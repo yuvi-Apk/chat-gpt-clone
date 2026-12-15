@@ -36,6 +36,22 @@ export const TITLE_PROVIDER_OPTIONS = {
   } satisfies AnthropicLanguageModelOptions,
 };
 
+// Rolling conversation summaries: condensing, not reasoning, so no thinking either.
+export const SUMMARY_MODEL = "claude-haiku-5-5";
+
+export const SUMMARY_PROVIDER_OPTIONS = TITLE_PROVIDER_OPTIONS;
+
+// The summary of older messages rides in the instructions; the recent ones follow as messages.
+export function buildChatInstructions(conversationSummary: string | null) {
+  if (!conversationSummary) return CHAT_INSTRUCTIONS;
+  return `${CHAT_INSTRUCTIONS}
+
+Earlier messages of this chat are no longer shown to you word for word. This is a summary of them:
+<conversation_summary>
+${conversationSummary}
+</conversation_summary>`;
+}
+
 // conversation.model overrides the default (null = default)
 export function getChatModel(modelId: string | null) {
   return anthropic(modelId ?? DEFAULT_CHAT_MODEL);

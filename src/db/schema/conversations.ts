@@ -15,6 +15,7 @@ export const conversations = createTable(
     title: text().notNull().default(DEFAULT_CONVERSATION_TITLE),
     model: text(), // e.g. openai/gpt-4.1; null = the app's default model
     systemPrompt: text(),
+    summary: text(), // running summary of its isSummarized messages; null = none yet
     isPinned: boolean().notNull().default(false),
     isArchived: boolean().notNull().default(false),
     lastMessageAt: timestamp({ withTimezone: true }).notNull().defaultNow(),

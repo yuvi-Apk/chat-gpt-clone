@@ -3,12 +3,18 @@ import { after } from "next/server";
 
 import { findConversationOfUser } from "@/db/queries/conversations";
 import { chatRequestSchema } from "@/features/ai/schemas/chat-request-schema";
-import { getMessageText, loadChatMessages, saveAssistantMessage, saveUserMessageOnce } from "@/features/ai/server/chat-store";
-import { generateConversationTitle } from "@/features/ai/server/generate-conversation-title";
 import {
-  CHAT_INSTRUCTIONS,
+  getMessageText,
+  loadUnsummarizedChatMessages,
+  saveAssistantMessage,
+  saveUserMessageOnce,
+} from "@/features/ai/server/chat-store";
+import { generateConversationTitle } from "@/features/ai/server/generate-conversation-title";
+import { summarizeConversationIfDue } from "@/features/ai/server/summarize-conversation";
+import {
   CHAT_PROVIDER_OPTIONS,
   MAX_REPLY_TOKENS,
+  buildChatInstructions,
   getChatModel,
 } from "@/features/ai/utils/chat-model";
 import { ApiError } from "@/lib/api/api-error";
@@ -43,16 +49,20 @@ export const POST = apiHandler(async (request) => {
     after(() => titlePromise);
   }
 
-  const savedMessages = await loadChatMessages(conversation.id);
-  const isNewMessageInHistory = savedMessages.some((message) => message.id === newMessage.id);
+  // the model reads the summary of older messages plus the recent ones word for word. Messages
+  // first, then the summary: one saved in between then repeats a few messages instead of losing them.
+  const recentMessages = await loadUnsummarizedChatMessages(conversation.id);
+  const conversationSummary =
+    (await findConversationOfUser(conversation.id, user.id))?.summary ?? conversation.summary;
+  const isNewMessageInHistory = recentMessages.some((message) => message.id === newMessage.id);
   const messages = await validateUIMessages({
-    messages: isNewMessageInHistory ? savedMessages : [...savedMessages, newMessage],
+    messages: isNewMessageInHistory ? recentMessages : [...recentMessages, newMessage],
   });
 
   // 8. stream the answer
   const result = streamText({
     model: getChatModel(conversation.model),
-    instructions: CHAT_INSTRUCTIONS,
+    instructions: buildChatInstructions(conversationSummary),
     messages: await convertToModelMessages(messages),
     maxOutputTokens: MAX_REPLY_TOKENS,
     providerOptions: CHAT_PROVIDER_OPTIONS,
@@ -61,13 +71,23 @@ export const POST = apiHandler(async (request) => {
   // runs the model to the end even if the browser goes away, so onEnd still saves the answer
   void result.consumeStream();
 
+  // once the answer is saved, fold older messages into the summary when enough have piled up
+  let markAnswerSaved = () => {};
+  const answerSaved = new Promise<void>((resolve) => {
+    markAnswerSaved = resolve;
+  });
+  after(async () => {
+    await answerSaved;
+    await summarizeConversationIfDue(conversation.id, user.id);
+  });
+
   return result.toUIMessageStreamResponse({
     originalMessages: messages,
     generateMessageId: () => crypto.randomUUID(), // our ids are uuids
     // 9. save the answer; a cut-off one keeps what arrived, marked "error"
     onEnd: async ({ responseMessage, outcome }) => {
-      if (responseMessage.parts.length === 0) return;
       try {
+        if (responseMessage.parts.length === 0) return;
         await saveAssistantMessage(
           conversation.id,
           responseMessage,
@@ -75,6 +95,8 @@ export const POST = apiHandler(async (request) => {
         );
       } catch (error) {
         console.error("Saving the assistant message failed", error);
+      } finally {
+        markAnswerSaved();
       }
     },
     // the real error goes to the log; the browser gets a fixed message

@@ -1,6 +1,6 @@
 import { differenceInCalendarDays } from "date-fns";
 
-import type { ConversationDto } from "../actions/conversation-actions";
+import type { ConversationDto } from "../utils/conversation-dto";
 
 export type ConversationGroup = {
   label: string;

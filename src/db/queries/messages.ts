@@ -17,6 +17,15 @@ export async function listMessagesOfConversation(conversationId: string) {
     .orderBy(asc(messages.createdAt));
 }
 
+// What the model reads word for word; older messages live on in conversations.summary.
+export async function listUnsummarizedMessagesOfConversation(conversationId: string) {
+  return db
+    .select()
+    .from(messages)
+    .where(and(eq(messages.conversationId, conversationId), eq(messages.isSummarized, false)))
+    .orderBy(asc(messages.createdAt));
+}
+
 export async function findMessageOfConversation(messageId: string, conversationId: string) {
   const [message] = await db
     .select()

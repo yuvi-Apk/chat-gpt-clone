@@ -8,7 +8,6 @@ import { messageQueryKeys } from "@/features/message/utils/message-query-keys";
 import { runAction } from "@/lib/api-client";
 
 import {
-  type ConversationDto,
   createConversationAction,
   deleteConversationAction,
   getConversationAction,
@@ -20,6 +19,7 @@ import type {
   ListConversationsInput,
   UpdateConversationInput,
 } from "../schemas/conversation-schemas";
+import type { ConversationDto } from "../utils/conversation-dto";
 import { conversationQueryKeys } from "../utils/conversation-query-keys";
 
 // Errors arrive as ApiClientError: show `error.message` in the caller's onError.
