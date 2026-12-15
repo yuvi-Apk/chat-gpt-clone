@@ -39,16 +39,31 @@ export function ConversationView({ conversationId }: ConversationViewProps) {
       {messagesQuery.data ? (
         <ChatThread conversationId={conversationId} savedMessages={messagesQuery.data} />
       ) : (
-        <>
-          <div className="mx-auto w-full max-w-3xl flex-1 px-4 pt-6 sm:px-6">
-            <MessagesSkeleton />
-          </div>
-          <ComposerDock>
-            <ChatComposer onSend={async () => {}} isSending placeholder="Loading…" />
-          </ComposerDock>
-        </>
+        <ConversationLoadingState />
       )}
     </div>
+  );
+}
+
+// Also the route's loading.tsx, shown the moment a chat is clicked.
+export function ConversationViewSkeleton() {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <ConversationLoadingState />
+    </div>
+  );
+}
+
+function ConversationLoadingState() {
+  return (
+    <>
+      <div className="mx-auto w-full max-w-3xl flex-1 px-4 pt-6 sm:px-6">
+        <MessagesSkeleton />
+      </div>
+      <ComposerDock>
+        <ChatComposer onSend={async () => {}} isSending placeholder="Loading…" />
+      </ComposerDock>
+    </>
   );
 }
 
@@ -156,7 +171,7 @@ function MessagesSkeleton() {
   );
 }
 
-function ConversationNotFound() {
+export function ConversationNotFound() {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
       <MessageSquareOff className="size-8 text-muted-foreground/70" />
